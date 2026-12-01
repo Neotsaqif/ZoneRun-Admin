@@ -1,0 +1,21 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build"
+    },
+    "dependencies": {
+        "@inertiajs/vue3": "^3.11.0",
+        "bootstrap": "^5.3.3",
+        "bootstrap-icons": "^1.11.3",
+        "leaflet": "^1.9.4",
+        "vue": "^3.5.46"
+    },
+    "devDependencies": {
+        "@vitejs/plugin-vue": "^6.0.11",
+        "fontaine": "^1.0.0",
+        "laravel-vite-plugin": "^3.2.1",
+        "vite": "^8.4.0"
+    }
+}
