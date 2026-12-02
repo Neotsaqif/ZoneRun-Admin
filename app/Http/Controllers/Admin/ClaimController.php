@@ -21,7 +21,7 @@ class ClaimController extends Controller
             ->paginate(8)
             ->withQueryString()
             ->through(fn ($c) => [
-                'id' => $c->id, 'user' => $c->user->name, 'color' => $c->user->color,
+                'id' => $c->id, 'user' => $c->user?->name, 'color' => $c->user?->color,
                 'area' => $c->area, 'activity_id' => $c->activity_id, 'flag_reason' => $c->flag_reason,
                 'reject_reason' => $c->reject_reason, 'created_at' => $c->created_at,
                 'geometry' => $c->polygon,
@@ -32,30 +32,38 @@ class ClaimController extends Controller
 
     public function approve(Request $request, TerritoryClaim $claim)
     {
-        if ($claim->status !== 'pending') {
-            return back()->with('error', 'This claim was already reviewed.');
-        }
+        $approved = DB::transaction(function () use ($claim, $request) {
+            $locked = TerritoryClaim::lockForUpdate()->findOrFail($claim->id);
 
-        DB::transaction(function () use ($claim, $request) {
+            if ($locked->status !== 'pending') {
+                return false;
+            }
+
             // TODO: the overlap / capture rule is still an open decision in the PRD.
             // For now an approved claim is stored as-is, even where it overlaps another territory.
             $territory = Territory::create([
-                'user_id' => $claim->user_id,
-                'activity_id' => $claim->activity_id,
-                'area' => $claim->area,
-                'polygon' => $claim->polygon,
+                'user_id' => $locked->user_id,
+                'activity_id' => $locked->activity_id,
+                'area' => $locked->area,
+                'polygon' => $locked->polygon,
                 'claimed_at' => now(),
             ]);
 
-            $claim->update([
+            $locked->update([
                 'status' => 'accepted',
                 'territory_id' => $territory->id,
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
 
-            $claim->activity?->update(['validation_status' => 'valid', 'flag_reason' => null]);
+            $locked->activity?->update(['validation_status' => 'valid', 'flag_reason' => null]);
+
+            return true;
         });
+
+        if (! $approved) {
+            return back()->with('error', 'This claim was already reviewed.');
+        }
 
         return back()->with('success', 'Claim approved. The territory is now on the map.');
     }
@@ -64,16 +72,26 @@ class ClaimController extends Controller
     {
         $data = $request->validate(['reject_reason' => ['required', 'string', 'max:255']]);
 
-        if ($claim->status !== 'pending') {
+        $rejected = DB::transaction(function () use ($claim, $request, $data) {
+            $locked = TerritoryClaim::lockForUpdate()->findOrFail($claim->id);
+
+            if ($locked->status !== 'pending') {
+                return false;
+            }
+
+            $locked->update([
+                'status' => 'rejected',
+                'reject_reason' => $data['reject_reason'],
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+            ]);
+
+            return true;
+        });
+
+        if (! $rejected) {
             return back()->with('error', 'This claim was already reviewed.');
         }
-
-        $claim->update([
-            'status' => 'rejected',
-            'reject_reason' => $data['reject_reason'],
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-        ]);
 
         return back()->with('success', 'Claim rejected.');
     }
