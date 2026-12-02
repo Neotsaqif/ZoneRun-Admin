@@ -45,7 +45,7 @@ class DashboardController extends Controller
             'queue' => [
                 'claims' => TerritoryClaim::with('user:id,name,color')->where('status', 'pending')
                     ->latest()->limit(5)->get()->map(fn ($c) => [
-                        'id' => $c->id, 'user' => $c->user->name, 'color' => $c->user->color,
+                        'id' => $c->id, 'user' => $c->user?->name, 'color' => $c->user?->color,
                         'area' => $c->area, 'reason' => $c->flag_reason, 'created_at' => $c->created_at,
                     ]),
                 'reports' => Report::with('reportedUser:id,name')->where('status', 'open')
