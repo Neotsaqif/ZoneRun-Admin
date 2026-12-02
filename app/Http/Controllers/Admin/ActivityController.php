@@ -20,7 +20,7 @@ class ActivityController extends Controller
             ->paginate(12)
             ->withQueryString()
             ->through(fn ($a) => [
-                'id' => $a->id, 'user' => $a->user->name, 'color' => $a->user->color,
+                'id' => $a->id, 'user' => $a->user?->name, 'color' => $a->user?->color,
                 'started_at' => $a->started_at, 'distance' => $a->distance, 'duration' => $a->duration,
                 'pace' => $a->pace, 'validation_status' => $a->validation_status,
             ]);
@@ -47,7 +47,7 @@ class ActivityController extends Controller
 
         return Inertia::render('Activities/Show', [
             'activity' => [
-                'id' => $activity->id, 'user' => $activity->user->only('id', 'name', 'color'),
+                'id' => $activity->id, 'user' => $activity->user?->only('id', 'name', 'color'),
                 'started_at' => $activity->started_at, 'ended_at' => $activity->ended_at,
                 'distance' => $activity->distance, 'duration' => $activity->duration, 'pace' => $activity->pace,
                 'steps' => $activity->steps, 'calories' => $activity->calories,
