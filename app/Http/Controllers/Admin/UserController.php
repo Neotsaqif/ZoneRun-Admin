@@ -81,6 +81,10 @@ class UserController extends Controller
             return back()->with('error', 'You cannot ban your own account.');
         }
 
+        if ($user->role === 'admin') {
+            return back()->with('error', 'You cannot ban another admin.');
+        }
+
         $user->update(['banned_at' => $user->banned_at ? null : now()]);
 
         return back()->with('success', $user->banned_at ? 'User banned.' : 'User reinstated.');
@@ -90,6 +94,10 @@ class UserController extends Controller
     {
         if ($user->id === $request->user()->id) {
             return back()->with('error', 'You cannot delete your own account.');
+        }
+
+        if ($user->role === 'admin') {
+            return back()->with('error', 'You cannot delete another admin.');
         }
 
         $user->delete();
