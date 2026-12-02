@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Territory;
 use Inertia\Inertia;
+use App\Models\TerritoryClaim;
+use Illuminate\Support\Facades\DB;
 
 class TerritoryController extends Controller
 {
@@ -22,7 +24,15 @@ class TerritoryController extends Controller
 
     public function destroy(Territory $territory)
     {
-        $territory->delete();
+        DB::transaction(function () use ($territory) {
+            TerritoryClaim::where('territory_id', $territory->id)->update([
+                'territory_id' => null,
+                'status' => 'rejected',
+                'reject_reason' => 'Territory removed by admin.',
+            ]);
+
+            $territory->delete();
+        });
 
         return back()->with('success', 'Territory removed from the map.');
     }
