@@ -12,8 +12,8 @@ class TerritoryController extends Controller
     {
         $territories = Territory::with('user:id,name,color')->latest('claimed_at')->limit(500)->get()
             ->map(fn ($t) => [
-                'id' => $t->id, 'owner' => $t->user->name, 'owner_id' => $t->user_id,
-                'color' => $t->user->color, 'area' => $t->area, 'claimed_at' => $t->claimed_at,
+                'id' => $t->id, 'owner' => $t->user?->name, 'owner_id' => $t->user_id,
+                'color' => $t->user?->color, 'area' => $t->area, 'claimed_at' => $t->claimed_at,
                 'activity_id' => $t->activity_id, 'geometry' => $t->polygon,
             ]);
 
