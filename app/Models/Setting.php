@@ -21,7 +21,10 @@ class Setting extends Model
 
     public static function all_keyed(): array
     {
-        return array_merge(self::DEFAULTS, self::pluck('value', 'key')->map(fn ($v) => $v + 0)->all());
+        // Numeric settings are cast to numbers. Anything non-numeric is kept as stored, so it never becomes 0 silently.
+        return array_merge(self::DEFAULTS, self::pluck('value', 'key')
+            ->map(fn($v) => is_numeric($v) ? $v + 0 : $v)
+            ->all());
     }
 
     public static function get(string $key)

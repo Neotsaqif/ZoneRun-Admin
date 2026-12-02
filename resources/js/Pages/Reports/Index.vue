@@ -14,6 +14,9 @@ const draft = reactive({});
 watchEffect(() => props.reports.data.forEach((r) => { draft[r.id] ??= { note: '', ban: false }; }));
 const d = (id) => draft[id];
 
+// Admin accounts cannot be banned. The server enforces this too.
+const canBan = (r) => r.reported_id && !r.reported_banned && !r.reported_admin;
+
 function resolve(r, status) {
     router.patch(`/admin/reports/${r.id}`, { status, admin_note: d(r.id).note, ban_user: status === 'actioned' && d(r.id).ban }, { preserveScroll: true });
 }
@@ -36,12 +39,13 @@ function resolve(r, status) {
                     Reported by {{ r.reporter }} · {{ when(r.created_at) }}
                     <template v-if="r.activity_id"> · <Link :href="`/admin/activities/${r.activity_id}`">Open run</Link></template>
                     <template v-if="r.reported_banned"> · already banned</template>
+                    <template v-if="r.reported_admin"> · admin account</template>
                 </div>
 
                 <template v-if="status === 'open'">
                     <input v-model="d(r.id).note" class="form-control mb-2" placeholder="Note for the record (optional)" :aria-label="`Note for report ${r.id}`" />
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <div class="form-check me-auto" v-if="r.reported_id && !r.reported_banned">
+                        <div class="form-check me-auto" v-if="canBan(r)">
                             <input :id="`ban-${r.id}`" v-model="d(r.id).ban" type="checkbox" class="form-check-input" />
                             <label :for="`ban-${r.id}`" class="form-check-label">Also ban {{ r.reported }}</label>
                         </div>

@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref, watch } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
 import Modal from '../../Components/Modal.vue';
 import Pagination from '../../Components/Pagination.vue';
@@ -8,6 +8,11 @@ import StatusBadge from '../../Components/StatusBadge.vue';
 import { area, num } from '../../format';
 
 const props = defineProps({ users: Object, filters: Object });
+
+// Mirrors the rules in UserController. The server still enforces them; these only hide actions it would refuse.
+const me = usePage().props.auth?.id;
+const canEdit = (u) => u.id === me || u.role !== 'admin';
+const canBanOrDelete = (u) => u.id !== me && u.role !== 'admin';
 
 const f = reactive({ search: props.filters.search ?? '', role: props.filters.role ?? '', status: props.filters.status ?? '' });
 let timer;
@@ -33,7 +38,12 @@ function openEdit(u) {
     show.value = true;
 }
 function submit() {
-    const opts = { preserveScroll: true, onSuccess: () => (show.value = false) };
+    const opts = {
+        preserveScroll: true,
+        // A refused change comes back as a flash error, which Inertia still treats as success.
+        // Keep the modal open in that case so the admin can see why.
+        onSuccess: (page) => { if (!page.props.flash?.error) show.value = false; },
+    };
     editing.value ? form.put(`/admin/users/${editing.value.id}`, opts) : form.post('/admin/users', opts);
 }
 const ban = (u) => router.patch(`/admin/users/${u.id}/ban`, {}, { preserveScroll: true });
@@ -71,9 +81,9 @@ const remove = (u) => confirm(`Delete ${u.name}? Their runs and territories are 
                             <td class="text-end">{{ area(u.area) }}</td>
                             <td><StatusBadge :status="u.banned_at ? 'banned' : 'active'" /></td>
                             <td class="text-end text-nowrap">
-                                <button class="btn btn-sm btn-outline-secondary me-1" @click="openEdit(u)">Edit</button>
-                                <button class="btn btn-sm btn-outline-secondary me-1" @click="ban(u)">{{ u.banned_at ? 'Reinstate' : 'Ban' }}</button>
-                                <button class="btn btn-sm btn-outline-danger" @click="remove(u)" aria-label="Delete user"><i class="bi bi-trash"></i></button>
+                                <button v-if="canEdit(u)" class="btn btn-sm btn-outline-secondary me-1" @click="openEdit(u)">Edit</button>
+                                <button v-if="canBanOrDelete(u)" class="btn btn-sm btn-outline-secondary me-1" @click="ban(u)">{{ u.banned_at ? 'Reinstate' : 'Ban' }}</button>
+                                <button v-if="canBanOrDelete(u)" class="btn btn-sm btn-outline-danger" @click="remove(u)" aria-label="Delete user"><i class="bi bi-trash"></i></button>
                             </td>
                         </tr>
                         <tr v-if="!users.data.length"><td colspan="6" class="text-center zr-muted py-4">No users match these filters.</td></tr>

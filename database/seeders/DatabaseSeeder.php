@@ -25,8 +25,11 @@ class DatabaseSeeder extends Seeder
         }
 
         $admin = User::create([
-            'name' => 'ZoneRun Admin', 'email' => 'admin@zonerun.test',
-            'password' => 'password', 'role' => 'admin', 'color' => '#12332A',
+            'name' => 'ZoneRun Admin',
+            'email' => 'admin@zonerun.test',
+            'password' => 'password',
+            'role' => 'admin',
+            'color' => '#12332A',
         ]);
 
         $names = ['Raka', 'Dina', 'Bimo', 'Sari', 'Fajar', 'Intan', 'Yoga', 'Lestari', 'Arga', 'Mita', 'Dimas', 'Nanda'];
@@ -34,13 +37,15 @@ class DatabaseSeeder extends Seeder
 
         $runners = [];
         foreach ($names as $i => $name) {
-            $runners[] = User::create([
-                'name' => $name.' '.['Pratama', 'Wulandari', 'Santoso', 'Utami'][$i % 4],
-                'email' => strtolower($name).'@example.test',
+            // created_at is not mass-assignable, so it is set with forceFill() before saving.
+            $runner = new User([
+                'name' => $name . ' ' . ['Pratama', 'Wulandari', 'Santoso', 'Utami'][$i % 4],
+                'email' => strtolower($name) . '@example.test',
                 'password' => 'password',
                 'color' => $colors[$i],
-                'created_at' => now()->subDays(mt_rand(1, 40)),
             ]);
+            $runner->forceFill(['created_at' => now()->subDays(mt_rand(1, 40))])->save();
+            $runners[] = $runner;
         }
 
         $flaggedActivities = [];
@@ -76,7 +81,9 @@ class DatabaseSeeder extends Seeder
                 $rows = [];
                 foreach ($ring as $seq => [$lat, $lng]) {
                     $rows[] = [
-                        'activity_id' => $activity->id, 'latitude' => $lat, 'longitude' => $lng,
+                        'activity_id' => $activity->id,
+                        'latitude' => $lat,
+                        'longitude' => $lng,
                         'sequence' => $seq + 1,
                         'accuracy' => mt_rand(40, 140) / 10,
                         'speed' => $cheat ? 9.5 + mt_rand(0, 20) / 10 : mt_rand(25, 40) / 10,
@@ -86,25 +93,37 @@ class DatabaseSeeder extends Seeder
                 DB::table('route_points')->insert($rows);
 
                 $polygon = ['type' => 'Polygon', 'coordinates' => [array_map(
-                    fn ($p) => [$p[1], $p[0]], [...$ring, $ring[0]]
+                    fn($p) => [$p[1], $p[0]],
+                    [...$ring, $ring[0]]
                 )]];
 
                 if ($cheat) {
                     TerritoryClaim::create([
-                        'user_id' => $runner->id, 'activity_id' => $activity->id, 'area' => $area,
-                        'polygon' => $polygon, 'status' => 'pending',
+                        'user_id' => $runner->id,
+                        'activity_id' => $activity->id,
+                        'area' => $area,
+                        'polygon' => $polygon,
+                        'status' => 'pending',
                         'flag_reason' => 'Held for review: speed above the limit',
                     ]);
                     $flaggedActivities[] = $activity;
                 } else {
                     $t = Territory::create([
-                        'user_id' => $runner->id, 'activity_id' => $activity->id, 'area' => $area,
-                        'polygon' => $polygon, 'claimed_at' => $start->copy()->addSeconds($duration),
+                        'user_id' => $runner->id,
+                        'activity_id' => $activity->id,
+                        'area' => $area,
+                        'polygon' => $polygon,
+                        'claimed_at' => $start->copy()->addSeconds($duration),
                     ]);
                     TerritoryClaim::create([
-                        'user_id' => $runner->id, 'activity_id' => $activity->id, 'territory_id' => $t->id,
-                        'area' => $area, 'polygon' => $polygon, 'status' => 'accepted',
-                        'reviewed_at' => $start, 'reviewed_by' => $admin->id,
+                        'user_id' => $runner->id,
+                        'activity_id' => $activity->id,
+                        'territory_id' => $t->id,
+                        'area' => $area,
+                        'polygon' => $polygon,
+                        'status' => 'accepted',
+                        'reviewed_at' => $start,
+                        'reviewed_by' => $admin->id,
                     ]);
                 }
             }
@@ -113,15 +132,20 @@ class DatabaseSeeder extends Seeder
         // One extra pending claim (a tiny loop) and one rejected claim for the demo.
         $tiny = $this->blob([self::CENTER[0] + 0.004, self::CENTER[1] - 0.003], 28, 12);
         TerritoryClaim::create([
-            'user_id' => $runners[3]->id, 'area' => $this->area($tiny), 'status' => 'pending',
+            'user_id' => $runners[3]->id,
+            'area' => $this->area($tiny),
+            'status' => 'pending',
             'flag_reason' => 'Held for review: close to the minimum area',
-            'polygon' => ['type' => 'Polygon', 'coordinates' => [array_map(fn ($p) => [$p[1], $p[0]], [...$tiny, $tiny[0]])]],
+            'polygon' => ['type' => 'Polygon', 'coordinates' => [array_map(fn($p) => [$p[1], $p[0]], [...$tiny, $tiny[0]])]],
         ]);
         TerritoryClaim::create([
-            'user_id' => $runners[5]->id, 'area' => $this->area($tiny), 'status' => 'rejected',
+            'user_id' => $runners[5]->id,
+            'area' => $this->area($tiny),
+            'status' => 'rejected',
             'reject_reason' => 'GPS jumped between two points',
-            'reviewed_at' => now()->subDay(), 'reviewed_by' => $admin->id,
-            'polygon' => ['type' => 'Polygon', 'coordinates' => [array_map(fn ($p) => [$p[1], $p[0]], [...$tiny, $tiny[0]])]],
+            'reviewed_at' => now()->subDay(),
+            'reviewed_by' => $admin->id,
+            'polygon' => ['type' => 'Polygon', 'coordinates' => [array_map(fn($p) => [$p[1], $p[0]], [...$tiny, $tiny[0]])]],
         ]);
 
         $types = ['gps_cheat', 'vehicle', 'harassment', 'other'];
