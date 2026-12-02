@@ -62,6 +62,12 @@ class UserController extends Controller
             'color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ]);
 
+        // Admins may not edit another admin's account (email, password, role).
+        // Same rule as ban() and destroy(), so one admin cannot take over another.
+        if ($user->role === 'admin' && $user->id !== $request->user()->id) {
+            return back()->with('error', 'You cannot edit another admin account.');
+        }
+
         if ($user->id === $request->user()->id && $data['role'] !== 'admin') {
             return back()->with('error', 'You cannot remove your own admin role.');
         }
